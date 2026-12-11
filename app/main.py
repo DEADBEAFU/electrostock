@@ -2,19 +2,22 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Annotated
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import load_settings
 from app.database import initialize_database
-from app.schemas import AuthorResponse, HealthResponse
+from app.schemas import AuthorResponse, AuthResponse, HealthResponse
+from app.security import load_api_keys, require_api_key
 
 settings = load_settings()
 
 
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    application.state.api_keys = load_api_keys(settings.api_keys_file)
     initialize_database(settings.db_path)
     yield
 
@@ -49,3 +52,18 @@ def get_author() -> AuthorResponse:
 @app.get("/health", tags=["Service"], summary="Перевірка працездатності API")
 def get_health() -> HealthResponse:
     return HealthResponse(status="ok")
+
+
+@app.get(
+    "/auth/check",
+    tags=["Service"],
+    summary="Перевірка API-ключа",
+    responses={401: {"description": "Missing or invalid API key"}},
+)
+def check_authentication(
+    key_id: Annotated[str, Depends(require_api_key)],
+) -> AuthResponse:
+    return AuthResponse(
+        authenticated=True,
+        key_id=key_id,
+    )

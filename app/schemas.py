@@ -14,6 +14,11 @@ class HealthResponse(BaseModel):
     status: Literal["ok"]
 
 
+class AuthResponse(BaseModel):
+    authenticated: Literal[True]
+    key_id: str
+
+
 class ComponentInput(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
