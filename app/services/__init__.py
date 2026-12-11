@@ -1,0 +1,1 @@
+"""ElectroStock application services."""
