@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import load_settings
 from app.database import initialize_database
+from app.routers.components import router as components_router
 from app.schemas import AuthorResponse, AuthResponse, HealthResponse
 from app.security import load_api_keys, require_api_key
 
@@ -19,6 +20,7 @@ settings = load_settings()
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     application.state.api_keys = load_api_keys(settings.api_keys_file)
     initialize_database(settings.db_path)
+    application.state.db_path = settings.db_path
     yield
 
 
@@ -39,6 +41,8 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Content-Type", "X-API-Key"],
 )
+
+app.include_router(components_router)
 
 
 @app.get("/author", tags=["Service"], summary="Інформація про автора")
