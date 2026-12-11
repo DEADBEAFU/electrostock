@@ -1,12 +1,23 @@
 """ElectroStock FastAPI application."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import load_settings
+from app.database import initialize_database
 from app.schemas import AuthorResponse, HealthResponse
 
 settings = load_settings()
+
+
+@asynccontextmanager
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    initialize_database(settings.db_path)
+    yield
+
 
 app = FastAPI(
     title="ElectroStock API",
@@ -15,6 +26,7 @@ app = FastAPI(
         "та планування комплектації електронних пристроїв."
     ),
     version="0.1.0.dev0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
