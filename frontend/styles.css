@@ -834,3 +834,225 @@ textarea:disabled {
         padding-top: 0;
     }
 }
+
+/* Projects and assembly planning */
+
+.workspace-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 24px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.button-nav {
+    color: var(--color-text-muted);
+    background-color: transparent;
+    border-color: transparent;
+}
+
+.button-nav:hover:not(:disabled),
+.button-nav[aria-current="page"] {
+    color: var(--color-primary);
+    background-color: var(--color-primary-soft);
+    border-color: var(--color-border);
+}
+
+.workspace-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 24px;
+}
+
+.project-toolbar {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 20px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.toolbar-field {
+    flex: 1 1 220px;
+    max-width: 500px;
+}
+
+.panel-message {
+    margin: 16px 20px;
+}
+
+.project-heading {
+    min-width: 0;
+}
+
+.project-description {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.project-list-description {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-width: 55ch;
+}
+
+.section-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 16px;
+}
+
+.workspace-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.workspace-table th,
+.workspace-table td {
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--color-border);
+    vertical-align: middle;
+}
+
+.workspace-table th {
+    color: var(--color-text-muted);
+    background-color: var(--color-surface-secondary);
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.workspace-table td {
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+}
+
+.workspace-table tbody tr:hover {
+    background-color: var(--color-surface-hover);
+}
+
+.projects-table { min-width: 550px; }
+.bom-table { min-width: 650px; }
+.bom-picker-table { min-width: 550px; }
+.bom-draft-table { min-width: 420px; }
+.analysis-table { min-width: 960px; }
+
+.numeric-cell {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.analysis-heading {
+    padding-top: 20px;
+    border-top: 1px solid var(--color-border);
+}
+
+.analysis-toolbar,
+.bom-toolbar {
+    padding: 0;
+    border: 0;
+}
+
+.analysis-toolbar .toolbar-field {
+    max-width: 230px;
+}
+
+.analysis-result {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+.analysis-statistics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.cost-value {
+    overflow-wrap: anywhere;
+    font-size: 1.35rem;
+}
+
+.rate-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-medium);
+    background-color: var(--color-surface-secondary);
+}
+
+.rate-panel .details-grid {
+    max-width: 720px;
+}
+
+.dialog-extra-wide {
+    max-width: 1000px;
+}
+
+.bom-quantity-input {
+    max-width: 150px;
+    min-width: 95px;
+}
+
+.bom-pagination {
+    padding: 0;
+}
+
+#bom-form > * + * {
+    margin-top: 12px;
+}
+
+@media (max-width: 900px) {
+    .analysis-statistics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .analysis-statistics .statistic-card:nth-child(3) {
+        border-left: 0;
+    }
+
+    .analysis-statistics .statistic-card:nth-child(n+3) {
+        border-top: 1px solid var(--color-border);
+    }
+}
+
+@media (max-width: 600px) {
+    .workspace-nav {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .workspace-panel,
+    .project-toolbar {
+        padding: 16px;
+    }
+
+    .analysis-toolbar,
+    .bom-toolbar {
+        padding: 0;
+    }
+
+    .toolbar-field,
+    .analysis-toolbar .toolbar-field {
+        flex-basis: 100%;
+        max-width: none;
+    }
+
+    .analysis-statistics {
+        grid-template-columns: 1fr;
+    }
+
+    .analysis-statistics .statistic-card {
+        align-items: flex-start;
+        flex-direction: column;
+        border-left: 0;
+    }
+}
