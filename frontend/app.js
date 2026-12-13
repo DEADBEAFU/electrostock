@@ -2,6 +2,7 @@
 
 import { config } from "./config.js";
 import * as api from "./api.js";
+import { createProjectsWorkspace } from "./projects.js";
 
 const byId = (id) => document.getElementById(id);
 
@@ -55,6 +56,8 @@ function setBusy(busy) {
     byId("api-key").disabled = busy;
     byId("page-size").disabled = busy;
 
+    projectsWorkspace.syncControls();
+
     if (!busy) {
         byId("previous-page-button").disabled = state.offset === 0;
         byId("next-page-button").disabled = !state.hasNext;
@@ -71,6 +74,10 @@ function closeDialogs() {
 function logout() {
     api.clearApiKey();
     closeDialogs();
+    projectsWorkspace.reset();
+    byId("workspace-nav").hidden = true;
+    byId("catalog-nav").setAttribute("aria-current", "page");
+    byId("projects-nav").removeAttribute("aria-current");
 
     state.offset = 0;
     state.pageSize = config.defaultPageSize;
@@ -113,7 +120,7 @@ function reportError(error, target) {
     if (
         error instanceof api.ApiError &&
         error.status === 401 &&
-        !catalogSection.hidden
+        authSection.hidden
     ) {
         logout();
         showMessage("auth-error", message, "error");
@@ -378,6 +385,7 @@ authForm.addEventListener("submit", (event) => {
 
         authSection.hidden = true;
         catalogSection.hidden = false;
+        byId("workspace-nav").hidden = false;
         byId("logout-button").hidden = false;
 
         try {
@@ -628,8 +636,55 @@ for (const dialog of document.querySelectorAll("dialog")) {
 
 byId("about-button").addEventListener("click", () => {
     aboutDialog.showModal();
+    byId("about-version").textContent = "Не перевірено";
+    byId("about-revision").textContent = "Не перевірено";
+    runAction(async () => {
+        const version = await api.getVersion();
+        byId("about-version").textContent = version.version;
+        byId("about-revision").textContent = version.git_commit;
+    }, "about-version-message");
 });
 
 byId("api-docs-link").href = `${config.apiBaseUrl}/docs`;
 
 byId("page-size").value = String(state.pageSize);
+
+
+/* Project workspace and navigation */
+
+const projectsWorkspace = createProjectsWorkspace({
+    runAction,
+    showMessage,
+    createElement,
+    createActionButton,
+    formatPrice,
+    isBusy: () => state.busy,
+    reportError,
+});
+
+byId("catalog-nav").addEventListener("click", () => {
+    if (state.busy || !catalogSection.hidden) {
+        return;
+    }
+    runAction(async () => {
+        projectsWorkspace.hide();
+        catalogSection.hidden = false;
+        byId("catalog-nav").setAttribute("aria-current", "page");
+        byId("projects-nav").removeAttribute("aria-current");
+        await loadCatalog();
+    });
+});
+
+byId("projects-nav").addEventListener("click", () => {
+    if (state.busy || catalogSection.hidden) {
+        return;
+    }
+    runAction(async () => {
+        catalogSection.hidden = true;
+        byId("projects-nav").setAttribute("aria-current", "page");
+        byId("catalog-nav").removeAttribute("aria-current");
+        await projectsWorkspace.show();
+    }, "project-message");
+});
+
+projectsWorkspace.reset();
