@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import load_settings
 from app.database import initialize_database
+from app.routers.analysis import router as analysis_router
 from app.routers.components import router as components_router
 from app.routers.projects import router as projects_router
 from app.schemas import AuthorResponse, AuthResponse, HealthResponse
@@ -45,6 +46,7 @@ app.add_middleware(
 
 app.include_router(components_router)
 app.include_router(projects_router)
+app.include_router(analysis_router)
 
 
 @app.get("/author", tags=["Service"], summary="Інформація про автора")
