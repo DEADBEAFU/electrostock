@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Система обліку електронних компонентів та планування комплектації електронних пристроїв.">
+    <title>ElectroStock – облік електронних компонентів</title>
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="app.js"></script>
+</head>
+<body>
+    <header class="site-header">
+        <div class="header-inner">
+            <a class="brand" href="./" aria-label="ElectroStock, головна сторінка">
+                <svg class="brand-icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="7" y="7" width="18" height="18" rx="3"/>
+                    <rect x="12" y="12" width="8" height="8" rx="1"/>
+                    <path d="M11 3v4M16 3v4M21 3v4M11 25v4M16 25v4M21 25v4M3 11h4M3 16h4M3 21h4M25 11h4M25 16h4M25 21h4"/>
+                </svg>
+                <span class="brand-content">
+                    <span class="brand-name">ElectroStock</span>
+                    <span class="brand-description">Облік електронних компонентів</span>
+                </span>
+            </a>
+
+            <div class="header-actions">
+                <span id="connection-status" class="connection-status" role="status">
+                    Не підключено
+                </span>
+                <button id="about-button" class="button button-header" type="button">
+                    Про систему
+                </button>
+                <button id="logout-button" class="button button-header" type="button" hidden>
+                    Вийти
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <section id="auth-section" class="auth-section" aria-labelledby="auth-title">
+            <div class="auth-card">
+                <h1 id="auth-title">Вхід до системи</h1>
+                <p class="muted-text">Для доступу до каталогу потрібен API-ключ.</p>
+
+                <form id="auth-form" class="auth-form" autocomplete="off">
+                    <div class="form-field">
+                        <label for="api-key">API-ключ</label>
+                        <input
+                            id="api-key"
+                            type="password"
+                            autocomplete="off"
+                            autocapitalize="off"
+                            spellcheck="false"
+                            maxlength="256"
+                            required
+                        >
+                    </div>
+
+                    <button id="auth-submit" class="button button-primary" type="submit">
+                        Увійти
+                    </button>
+
+                    <p id="auth-error" class="message message-error" role="alert" hidden></p>
+                </form>
+
+                <p class="auth-note">
+                    Після перезавантаження сторінки ключ потрібно ввести повторно.
+                </p>
+            </div>
+        </section>
+
+        <section id="catalog-section" class="catalog-section" aria-labelledby="catalog-title" hidden>
+            <div class="page-heading">
+                <h1 id="catalog-title">Каталог компонентів</h1>
+
+                <button id="add-component-button" class="button button-primary" type="button">
+                    Додати компонент
+                </button>
+            </div>
+
+            <div class="statistics-grid" aria-label="Статистика поточної сторінки">
+                <article class="statistic-card">
+                    <span class="statistic-label">Позицій на сторінці</span>
+                    <strong id="stat-total" class="statistic-value">0</strong>
+                </article>
+
+                <article class="statistic-card">
+                    <span class="statistic-label">Низький запас (включно з нульовим)</span>
+                    <strong id="stat-low-stock" class="statistic-value text-warning">0</strong>
+                </article>
+
+                <article class="statistic-card">
+                    <span class="statistic-label">Відсутні на складі</span>
+                    <strong id="stat-out-of-stock" class="statistic-value text-danger">0</strong>
+                </article>
+            </div>
+
+            <section class="catalog-card" aria-label="Список електронних компонентів">
+                <form id="filter-form" class="filter-form">
+                    <div class="filter-fields">
+                        <div class="form-field filter-search">
+                            <label for="search">Пошук</label>
+                            <input
+                                id="search"
+                                type="search"
+                                placeholder="Назва, номінал, корпус"
+                                maxlength="120"
+                            >
+                        </div>
+
+                        <div class="form-field">
+                            <label for="category-filter">Категорія</label>
+                            <input
+                                id="category-filter"
+                                type="text"
+                                placeholder="Усі категорії"
+                                maxlength="80"
+                            >
+                        </div>
+
+                        <div class="form-field">
+                            <label for="stock-filter">Стан запасу</label>
+                            <select id="stock-filter">
+                                <option value="">Усі компоненти</option>
+                                <option value="true">Низький запас</option>
+                                <option value="false">Достатній запас</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="filter-actions">
+                        <button class="button button-primary" type="submit">
+                            Застосувати
+                        </button>
+                        <button id="reset-filters-button" class="button button-secondary" type="button">
+                            Скинути
+                        </button>
+                        <button id="refresh-button" class="button button-secondary" type="button">
+                            Оновити
+                        </button>
+                    </div>
+                </form>
+
+                <p id="catalog-message" class="message" role="status" hidden></p>
+
+                <div class="table-container" tabindex="0" role="region" aria-label="Таблиця компонентів">
+                    <table class="components-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Компонент</th>
+                                <th scope="col">Категорія</th>
+                                <th scope="col">Корпус</th>
+                                <th scope="col">Місце зберігання</th>
+                                <th scope="col">Кількість, шт.</th>
+                                <th scope="col">Ціна за од.</th>
+                                <th scope="col">Дії</th>
+                            </tr>
+                        </thead>
+                        <tbody id="components-body"></tbody>
+                    </table>
+                </div>
+
+                <div id="empty-state" class="empty-state" hidden>
+                    <h2>Компонентів не знайдено</h2>
+                    <p class="muted-text">
+                        Додайте компонент або змініть фільтри.
+                    </p>
+                </div>
+
+                <div class="pagination">
+                    <span id="pagination-info" class="muted-text" aria-live="polite">
+                        Показано 0 компонентів
+                    </span>
+
+                    <div class="pagination-controls">
+                        <label for="page-size">На сторінці:</label>
+                        <select id="page-size">
+                            <option value="10">10</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                        </select>
+
+                        <button id="previous-page-button" class="button button-secondary" type="button" disabled>
+                            Назад
+                        </button>
+
+                        <span id="page-number">1</span>
+
+                        <button id="next-page-button" class="button button-secondary" type="button" disabled>
+                            Далі
+                        </button>
+                    </div>
+                </div>
+            </section>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <span>ElectroStock</span>
+        <span>Свінарьов Євген-Микола Сергійович (КІСК-12)</span>
+    </footer>
+
+    <dialog id="component-dialog" class="dialog dialog-wide" aria-labelledby="component-dialog-title">
+        <div class="dialog-header">
+            <h2 id="component-dialog-title">Новий компонент</h2>
+            <button class="button button-close" type="button" data-close-dialog="component-dialog" aria-label="Закрити">
+                ×
+            </button>
+        </div>
+
+        <form id="component-form">
+            <div class="dialog-body">
+                <div class="form-grid">
+                    <div class="form-field form-field-wide">
+                        <label for="component-name">Назва *</label>
+                        <input id="component-name" name="name" type="text" maxlength="120" required>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="component-category">Категорія *</label>
+                        <input id="component-category" name="category" type="text" maxlength="80" required>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="component-value">Номінал або значення</label>
+                        <input id="component-value" name="value" type="text" maxlength="120">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="component-package">Корпус</label>
+                        <input id="component-package" name="package" type="text" maxlength="80">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="component-location">Місце зберігання</label>
+                        <input id="component-location" name="storage_location" type="text" maxlength="120">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="component-quantity">Кількість, шт. *</label>
+                        <input id="component-quantity" name="quantity" type="number" min="0" max="1000000" step="1" value="0" required>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="component-threshold">Поріг низького запасу *</label>
+                        <input id="component-threshold" name="low_stock_threshold" type="number" min="0" max="1000000" step="1" value="0" required>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="component-price">Ціна за одиницю *</label>
+                        <input id="component-price" name="unit_price" type="number" min="0" max="10000000" step="0.01" value="0.00" required>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="component-currency">Валюта *</label>
+                        <select id="component-currency" name="currency" required>
+                            <option value="UAH">Гривня (UAH)</option>
+                            <option value="USD">Долар США (USD)</option>
+                            <option value="EUR">Євро (EUR)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-field form-field-wide">
+                        <label for="component-notes">Примітки</label>
+                        <textarea id="component-notes" name="notes" rows="4" maxlength="1000"></textarea>
+                    </div>
+                </div>
+
+                <p class="form-note">Поля зі знаком * обов'язкові.</p>
+                <p id="component-form-error" class="message message-error" role="alert" hidden></p>
+            </div>
+
+            <div class="dialog-footer">
+                <button class="button button-secondary" type="button" data-close-dialog="component-dialog">
+                    Скасувати
+                </button>
+                <button id="component-save-button" class="button button-primary" type="submit">
+                    Зберегти
+                </button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="details-dialog" class="dialog dialog-wide" aria-labelledby="details-dialog-title">
+        <div class="dialog-header">
+            <h2 id="details-dialog-title">Характеристики компонента</h2>
+            <button class="button button-close" type="button" data-close-dialog="details-dialog" aria-label="Закрити">
+                ×
+            </button>
+        </div>
+
+        <div class="dialog-body">
+            <dl id="component-details" class="details-grid"></dl>
+        </div>
+
+        <div class="dialog-footer">
+            <button class="button button-secondary" type="button" data-close-dialog="details-dialog">
+                Закрити
+            </button>
+        </div>
+    </dialog>
+
+    <dialog id="delete-dialog" class="dialog" aria-labelledby="delete-dialog-title">
+        <div class="dialog-header">
+            <h2 id="delete-dialog-title">Видалення компонента</h2>
+            <button class="button button-close" type="button" data-close-dialog="delete-dialog" aria-label="Закрити">
+                ×
+            </button>
+        </div>
+
+        <div class="dialog-body">
+            <p>
+                Видалити компонент <strong id="delete-component-name"></strong>?
+            </p>
+            <p class="muted-text">Цю дію неможливо скасувати.</p>
+            <p id="delete-error" class="message message-error" role="alert" hidden></p>
+        </div>
+
+        <div class="dialog-footer">
+            <button class="button button-secondary" type="button" data-close-dialog="delete-dialog">
+                Скасувати
+            </button>
+            <button id="confirm-delete-button" class="button button-danger" type="button">
+                Видалити
+            </button>
+        </div>
+    </dialog>
+
+    <dialog id="about-dialog" class="dialog" aria-labelledby="about-dialog-title">
+        <div class="dialog-header">
+            <h2 id="about-dialog-title">Про систему</h2>
+            <button class="button button-close" type="button" data-close-dialog="about-dialog" aria-label="Закрити">
+                ×
+            </button>
+        </div>
+
+        <div class="dialog-body">
+            <p>
+                ElectroStock – веборієнтована система обліку електронних компонентів та планування комплектації електронних пристроїв.
+            </p>
+
+            <dl class="details-grid">
+                <dt>Автор</dt>
+                <dd>Свінарьов Євген-Микола Сергійович</dd>
+                <dt>Група</dt>
+                <dd>КІСК-12</dd>
+                <dt>Університет</dt>
+                <dd>Національний університет «Львівська політехніка»</dd>
+                <dt>Дисципліна</dt>
+                <dd>Мережні інформаційні технології</dd>
+                <dt>Технології</dt>
+                <dd>Python, FastAPI, SQLite, HTML, CSS, JavaScript, Nginx</dd>
+            </dl>
+
+            <a id="api-docs-link" target="_blank" rel="noopener noreferrer">
+                Документація REST API
+            </a>
+        </div>
+
+        <div class="dialog-footer">
+            <button class="button button-secondary" type="button" data-close-dialog="about-dialog">
+                Закрити
+            </button>
+        </div>
+    </dialog>
+</body>
+</html>
