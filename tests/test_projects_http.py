@@ -43,6 +43,7 @@ class ProjectHTTPTests(unittest.TestCase):
         cls.keys = {
             "test-client-a": secrets.token_hex(32),
             "test-client-b": secrets.token_hex(32),
+            "test-rate-client": secrets.token_hex(32),
         }
 
         from hashlib import sha256
@@ -79,6 +80,7 @@ class ProjectHTTPTests(unittest.TestCase):
         )
 
         log_path = directory / "server.log"
+        cls.log_path = log_path
         log_file = log_path.open("wb")
         cls.addClassCleanup(log_file.close)
 
@@ -841,6 +843,181 @@ class ProjectHTTPTests(unittest.TestCase):
         )
 
         self.assertEqual(component["quantity"], 5)
+
+    def test_08_service_controls_http(self) -> None:
+        from app.service_controls import RATE_LIMIT
+        from app.version import (
+            APP_VERSION,
+            resolve_git_revision,
+        )
+
+        version = self.request(
+            "GET",
+            "/version",
+            key_id=None,
+        )
+
+        self.assertEqual(
+            version["version"],
+            APP_VERSION,
+        )
+
+        self.assertNotEqual(
+            version["git_commit"],
+            "unknown",
+        )
+
+        self.assertEqual(
+            version["git_commit"],
+            resolve_git_revision(),
+        )
+
+        key_id = "test-rate-client"
+
+        for _ in range(RATE_LIMIT):
+            self.request(
+                "GET",
+                "/auth/check",
+                key_id=key_id,
+            )
+
+        request = Request(
+            self.base_url + "/projects",
+            headers={
+                "X-API-Key": self.keys[key_id],
+                "Origin": "http://127.0.0.1:5500",
+            },
+            method="GET",
+        )
+
+        with self.assertRaises(HTTPError) as caught:
+            self.opener.open(request, timeout=5)
+
+        with caught.exception as response:
+            self.assertEqual(response.code, 429)
+
+            retry_after = int(
+                response.headers["Retry-After"]
+            )
+
+            self.assertGreaterEqual(retry_after, 1)
+            self.assertLessEqual(retry_after, 60)
+
+            self.assertEqual(
+                json.loads(response.read())["detail"],
+                "API key rate limit exceeded",
+            )
+
+            self.assertEqual(
+                response.headers.get(
+                    "Access-Control-Allow-Origin"
+                ),
+                "http://127.0.0.1:5500",
+            )
+
+            exposed = response.headers.get(
+                "Access-Control-Expose-Headers",
+                "",
+            ).lower()
+
+            self.assertIn("retry-after", exposed)
+
+        self.request(
+            "GET",
+            "/projects",
+            key_id="test-client-b",
+        )
+
+        self.request(
+            "GET",
+            "/projects",
+            expected_status=401,
+            key_id="invalid",
+        )
+
+        project_id = self.create_project(
+            "Audit test project"
+        )
+
+        self.request(
+            "GET",
+            f"/projects/{project_id}?audit_probe=hidden-marker",
+            key_id="test-client-b",
+        )
+
+        self.request(
+            "GET",
+            "/version",
+            key_id=None,
+        )
+
+        deadline = time.monotonic() + 3
+        expected_records = {
+            ("test-rate-client", "GET", "/projects", 429),
+            ("test-client-b", "GET", "/projects", 200),
+            (None, "GET", "/projects", 401),
+            (
+                "test-client-b",
+                "GET",
+                "/projects/{project_id}",
+                200,
+            ),
+        }
+
+        observed_records = set()
+        records = []
+        log_text = ""
+
+        while time.monotonic() < deadline:
+            log_text = self.log_path.read_text(
+                encoding="utf-8",
+                errors="replace",
+            )
+
+            records = []
+
+            for line in log_text.splitlines():
+                marker = '{"event":"http_request"'
+                position = line.find(marker)
+
+                if position == -1:
+                    continue
+
+                try:
+                    record = json.loads(line[position:])
+                except json.JSONDecodeError:
+                    continue
+
+                records.append(record)
+
+            observed_records = {
+                (
+                    record["key_id"],
+                    record["method"],
+                    record["endpoint"],
+                    record["status"],
+                )
+                for record in records
+            }
+
+            if expected_records <= observed_records:
+                break
+
+            time.sleep(0.05)
+
+        self.assertTrue(
+            expected_records <= observed_records,
+            observed_records,
+        )
+
+        for record in records:
+            self.assertIn("timestamp", record)
+            self.assertIn("duration_ms", record)
+
+        for secret in self.keys.values():
+            self.assertNotIn(secret, log_text)
+
+        self.assertNotIn("hidden-marker", log_text)
 
 
 class ProjectDatabaseTests(unittest.TestCase):
