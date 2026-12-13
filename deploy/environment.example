@@ -1,0 +1,3 @@
+ELECTROSTOCK_DB_PATH=/var/lib/electrostock/electrostock.db
+ELECTROSTOCK_API_KEYS_FILE=/etc/electrostock/api-keys.json
+ELECTROSTOCK_ALLOWED_ORIGINS=https://yevhen-mykola-svinarov.politechlinux.webuniverseua.com
