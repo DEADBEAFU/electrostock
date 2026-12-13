@@ -3,6 +3,7 @@
 import json
 import os
 import secrets
+import signal
 import socket
 import subprocess
 import sys
@@ -22,7 +23,7 @@ class ComponentHTTPTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         temporary = TemporaryDirectory()
-        cls.addClassCleanup(temporary.cleanup)
+        cls.addClassCleanup(cls.cleanup_temporary, temporary)
 
         root = Path(temporary.name)
         cls.db_path = root / "test.db"
@@ -71,6 +72,11 @@ class ComponentHTTPTests(unittest.TestCase):
                 env=environment,
                 stdout=log,
                 stderr=subprocess.STDOUT,
+                creationflags=(
+                    subprocess.CREATE_NEW_PROCESS_GROUP
+                    if os.name == "nt"
+                    else 0
+                ),
             )
 
         cls.addClassCleanup(cls.stop_server)
@@ -102,15 +108,50 @@ class ComponentHTTPTests(unittest.TestCase):
         )
 
     @classmethod
-    def stop_server(cls):
-        if cls.process.poll() is None:
-            cls.process.terminate()
+    def stop_server(cls) -> None:
+        if cls.process.poll() is not None:
+            return
 
-            try:
-                cls.process.wait(timeout=5)
-            except subprocess.TimeoutExpired:
+        try:
+            if os.name == "nt":
+                cls.process.send_signal(signal.CTRL_BREAK_EVENT)
+            else:
+                cls.process.terminate()
+
+            cls.process.wait(timeout=5)
+
+        except (OSError, subprocess.TimeoutExpired):
+            if os.name == "nt" and cls.process.poll() is None:
+                subprocess.run(
+                    [
+                        "taskkill",
+                        "/PID",
+                        str(cls.process.pid),
+                        "/T",
+                        "/F",
+                    ],
+                    capture_output=True,
+                    check=False,
+                )
+
+            if cls.process.poll() is None:
                 cls.process.kill()
-                cls.process.wait()
+
+            cls.process.wait(timeout=5)
+
+    @staticmethod
+    def cleanup_temporary(
+        temporary: TemporaryDirectory,
+    ) -> None:
+        for attempt in range(50):
+            try:
+                temporary.cleanup()
+                return
+            except PermissionError:
+                if os.name != "nt" or attempt == 49:
+                    raise
+
+                time.sleep(0.1)
 
     @classmethod
     def request(cls, method, path, key=None, payload=None, headers=None):

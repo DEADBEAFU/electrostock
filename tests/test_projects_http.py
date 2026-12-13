@@ -3,6 +3,7 @@
 import json
 import os
 import secrets
+import signal
 import socket
 import sqlite3
 import subprocess
@@ -34,7 +35,7 @@ class ProjectHTTPTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory(
             prefix="electrostock-project-tests-"
         )
-        cls.addClassCleanup(temporary.cleanup)
+        cls.addClassCleanup(cls.cleanup_temporary, temporary)
 
         directory = Path(temporary.name)
         cls.db_path = directory / "test.db"
@@ -99,6 +100,11 @@ class ProjectHTTPTests(unittest.TestCase):
             env=environment,
             stdout=log_file,
             stderr=subprocess.STDOUT,
+            creationflags=(
+                subprocess.CREATE_NEW_PROCESS_GROUP
+                if os.name == "nt"
+                else 0
+            ),
         )
 
         cls.addClassCleanup(cls.stop_server)
@@ -129,14 +135,49 @@ class ProjectHTTPTests(unittest.TestCase):
 
     @classmethod
     def stop_server(cls) -> None:
-        if cls.server.poll() is None:
-            cls.server.terminate()
+        if cls.server.poll() is not None:
+            return
 
-            try:
-                cls.server.wait(timeout=5)
-            except subprocess.TimeoutExpired:
+        try:
+            if os.name == "nt":
+                cls.server.send_signal(signal.CTRL_BREAK_EVENT)
+            else:
+                cls.server.terminate()
+
+            cls.server.wait(timeout=5)
+
+        except (OSError, subprocess.TimeoutExpired):
+            if os.name == "nt":
+                subprocess.run(
+                    [
+                        "taskkill",
+                        "/PID",
+                        str(cls.server.pid),
+                        "/T",
+                        "/F",
+                    ],
+                    capture_output=True,
+                    check=False,
+                )
+
+            if cls.server.poll() is None:
                 cls.server.kill()
-                cls.server.wait(timeout=5)
+
+            cls.server.wait(timeout=5)
+
+    @staticmethod
+    def cleanup_temporary(
+        temporary: tempfile.TemporaryDirectory,
+    ) -> None:
+        for attempt in range(50):
+            try:
+                temporary.cleanup()
+                return
+            except PermissionError:
+                if os.name != "nt" or attempt == 49:
+                    raise
+
+                time.sleep(0.1)
 
     def setUp(self) -> None:
         with database_connection(self.db_path) as connection:
