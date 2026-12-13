@@ -1,5 +1,6 @@
 """REST API endpoints for electronic components."""
 
+import sqlite3
 from typing import Annotated
 
 from fastapi import (
@@ -119,16 +120,34 @@ def update_component(
     status_code=status.HTTP_204_NO_CONTENT,
     response_class=Response,
     summary="Видалення електронного компонента",
-    responses={404: {"description": "Component not found"}},
+    responses={
+        404: {"description": "Component not found"},
+        409: {"description": "Component is used in a project BOM"},
+    },
 )
 def delete_component(
     request: Request,
     component_id: ComponentId,
 ) -> Response:
-    deleted = service.delete_component(
-        request.app.state.db_path,
-        component_id,
-    )
+    try:
+        deleted = service.delete_component(
+            request.app.state.db_path,
+            component_id,
+        )
+    except sqlite3.IntegrityError as exc:
+        if (
+            exc.sqlite_errorcode in (
+                sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY,
+                sqlite3.SQLITE_CONSTRAINT_TRIGGER,
+            )
+            and str(exc) == "FOREIGN KEY constraint failed"
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Component is used in a project BOM",
+            ) from exc
+
+        raise
 
     if not deleted:
         raise HTTPException(

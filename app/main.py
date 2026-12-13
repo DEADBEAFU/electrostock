@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import load_settings
 from app.database import initialize_database
 from app.routers.components import router as components_router
+from app.routers.projects import router as projects_router
 from app.schemas import AuthorResponse, AuthResponse, HealthResponse
 from app.security import load_api_keys, require_api_key
 
@@ -30,7 +31,7 @@ app = FastAPI(
         "API системи обліку електронних компонентів "
         "та планування комплектації електронних пристроїв."
     ),
-    version="0.1.0-lab5",
+    version="1.0.0.dev0",
     lifespan=lifespan,
 )
 
@@ -43,6 +44,7 @@ app.add_middleware(
 )
 
 app.include_router(components_router)
+app.include_router(projects_router)
 
 
 @app.get("/author", tags=["Service"], summary="Інформація про автора")
