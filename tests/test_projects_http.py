@@ -758,6 +758,90 @@ class ProjectHTTPTests(unittest.TestCase):
             expected_status=204,
         )
 
+    def test_07_assembly_analysis_http(self) -> None:
+        component_id = self.create_component(
+            "Analysis component",
+            5,
+        )
+
+        project_id = self.create_project(
+            "Analysis project"
+        )
+
+        self.request(
+            "PUT",
+            f"/projects/{project_id}/bom",
+            {
+                "items": [
+                    {
+                        "component_id": component_id,
+                        "required_quantity": 2,
+                    }
+                ]
+            },
+        )
+
+        path = f"/projects/{project_id}/analysis"
+
+        for key_id in (None, "invalid"):
+            self.request(
+                "GET",
+                path,
+                expected_status=401,
+                key_id=key_id,
+            )
+
+        result = self.request(
+            "GET",
+            f"{path}?quantity=4",
+            key_id="test-client-b",
+        )
+
+        self.assertEqual(result["project_id"], project_id)
+        self.assertEqual(result["target_quantity"], 4)
+        self.assertFalse(result["bom_empty"])
+        self.assertFalse(result["can_fulfill"])
+        self.assertEqual(result["maximum_devices"], 2)
+        self.assertEqual(result["shortage_component_types"], 1)
+        self.assertEqual(result["total_cost_uah"], "10.00")
+        self.assertEqual(result["purchase_cost_uah"], "3.75")
+
+        self.assertEqual(
+            result["items"][0]["required_quantity"],
+            8,
+        )
+
+        self.assertEqual(
+            result["items"][0]["deficit_quantity"],
+            3,
+        )
+
+        self.assertEqual(
+            result["exchange_rates"]["status"],
+            "not_required",
+        )
+
+        for quantity in ("0", "-1", "1.5", "10001"):
+            with self.subTest(quantity=quantity):
+                self.request(
+                    "GET",
+                    f"{path}?quantity={quantity}",
+                    expected_status=422,
+                )
+
+        self.request(
+            "GET",
+            f"/projects/{MAX_SQLITE_ID}/analysis",
+            expected_status=404,
+        )
+
+        component = self.request(
+            "GET",
+            f"/components/{component_id}",
+        )
+
+        self.assertEqual(component["quantity"], 5)
+
 
 class ProjectDatabaseTests(unittest.TestCase):
     def test_07_lab5_database_migration(self) -> None:
