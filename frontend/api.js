@@ -73,10 +73,21 @@ async function request(
     }
 
     if (!response.ok) {
-        throw new ApiError(
-            response.status,
-            getErrorMessage(response.status),
-        );
+        let message = getErrorMessage(response.status);
+
+        if (response.status === 429) {
+            const retryAfter = response.headers.get("Retry-After");
+
+            if (retryAfter && /^\d+$/.test(retryAfter)) {
+                message = `Ліміт запитів вичерпано. Повторіть через ${retryAfter} с.`;
+            }
+        }
+
+        if (response.status === 409 && method === "DELETE" && path.startsWith("/components/")) {
+            message = "Компонент використовується у специфікації проєкту. Спочатку вилучіть його з BOM.";
+        }
+
+        throw new ApiError(response.status, message);
     }
 
     if (response.status === 204) {
@@ -161,4 +172,54 @@ export function deleteComponent(id) {
     return request(`/components/${encodeURIComponent(id)}`, {
         method: "DELETE",
     });
+}
+
+export function getVersion() {
+    return request("/version", { key: null });
+}
+
+export function listProjects(parameters = {}) {
+    const query = new URLSearchParams();
+
+    for (const [name, value] of Object.entries(parameters)) {
+        if (value !== undefined && value !== null && value !== "") {
+            query.set(name, String(value));
+        }
+    }
+
+    return request(query.size ? `/projects?${query}` : "/projects");
+}
+
+export function getProject(id) {
+    return request(`/projects/${encodeURIComponent(id)}`);
+}
+
+export function createProject(project) {
+    return request("/projects", { method: "POST", body: project });
+}
+
+export function updateProject(id, project) {
+    return request(`/projects/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        body: project,
+    });
+}
+
+export function deleteProject(id) {
+    return request(`/projects/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+    });
+}
+
+export function replaceBom(id, items) {
+    return request(`/projects/${encodeURIComponent(id)}/bom`, {
+        method: "PUT",
+        body: { items },
+    });
+}
+
+export function getAssemblyAnalysis(id, quantity) {
+    return request(
+        `/projects/${encodeURIComponent(id)}/analysis?quantity=${encodeURIComponent(quantity)}`,
+    );
 }

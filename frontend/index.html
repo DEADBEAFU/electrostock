@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Система обліку електронних компонентів та планування комплектації електронних пристроїв.">
-    <title>ElectroStock – облік електронних компонентів</title>
+    <title>ElectroStock – облік і комплектація</title>
     <link rel="stylesheet" href="styles.css">
     <script type="module" src="app.js"></script>
 </head>
@@ -41,7 +41,7 @@
         <section id="auth-section" class="auth-section" aria-labelledby="auth-title">
             <div class="auth-card">
                 <h1 id="auth-title">Вхід до системи</h1>
-                <p class="muted-text">Для доступу до каталогу потрібен API-ключ.</p>
+                <p class="muted-text">Для доступу до компонентів і проєктів потрібен API-ключ.</p>
 
                 <form id="auth-form" class="auth-form" autocomplete="off">
                     <div class="form-field">
@@ -69,6 +69,11 @@
                 </p>
             </div>
         </section>
+
+        <nav id="workspace-nav" class="workspace-nav" aria-label="Розділи системи" hidden>
+            <button id="catalog-nav" class="button button-nav" type="button" aria-current="page">Каталог компонентів</button>
+            <button id="projects-nav" class="button button-nav" type="button">Проєкти та комплектація</button>
+        </nav>
 
         <section id="catalog-section" class="catalog-section" aria-labelledby="catalog-title" hidden>
             <div class="page-heading">
@@ -192,6 +197,109 @@
                         </button>
                     </div>
                 </div>
+            </section>
+        </section>
+        <section id="projects-section" class="catalog-section" aria-labelledby="projects-title" hidden>
+            <div class="page-heading">
+                <div>
+                    <h1 id="projects-title">Проєкти електронних пристроїв</h1>
+                    <p class="muted-text">Специфікації BOM, складські залишки та планування виготовлення.</p>
+                </div>
+                <button id="add-project-button" class="button button-primary" type="button">Додати проєкт</button>
+            </div>
+            <section class="catalog-card" aria-label="Список проєктів">
+                <form id="project-search-form" class="project-toolbar">
+                    <div class="form-field toolbar-field">
+                        <label for="project-search">Пошук проєктів</label>
+                        <input id="project-search" type="search" maxlength="120" placeholder="Назва або опис">
+                    </div>
+                    <button class="button button-primary" type="submit">Знайти</button>
+                    <button id="project-reset" class="button button-secondary" type="button">Скинути</button>
+                    <button id="project-refresh" class="button button-secondary" type="button">Оновити</button>
+                </form>
+                <p id="project-message" class="message panel-message" role="status" hidden></p>
+                <div class="table-container" tabindex="0" role="region" aria-label="Таблиця проєктів">
+                    <table class="workspace-table projects-table">
+                        <thead><tr><th scope="col">Проєкт</th><th scope="col">Оновлено (UTC)</th><th scope="col">Дії</th></tr></thead>
+                        <tbody id="projects-body"></tbody>
+                    </table>
+                </div>
+                <div id="projects-empty" class="empty-state" hidden>
+                    <h2>Проєктів не знайдено</h2>
+                    <p class="muted-text">Створіть проєкт або змініть пошук.</p>
+                </div>
+                <div class="pagination">
+                    <span id="project-page-info" class="muted-text" aria-live="polite"></span>
+                    <div class="pagination-controls">
+                        <button id="project-prev" class="button button-secondary" type="button">Назад</button>
+                        <span id="project-page">1</span>
+                        <button id="project-next" class="button button-secondary" type="button">Далі</button>
+                    </div>
+                </div>
+            </section>
+            <section id="project-detail" class="catalog-card workspace-panel" aria-labelledby="project-detail-title" hidden>
+                <div class="page-heading">
+                    <div class="project-heading">
+                        <span class="statistic-label">Обраний проєкт</span>
+                        <h2 id="project-detail-title"></h2>
+                        <p id="project-description" class="muted-text project-description"></p>
+                    </div>
+                    <button id="edit-bom-button" class="button button-primary" type="button">Редагувати BOM</button>
+                </div>
+                <p id="project-detail-message" class="message" role="status" hidden></p>
+                <div class="section-heading">
+                    <h2>Специфікація компонентів (BOM)</h2>
+                    <span id="bom-count" class="muted-text"></span>
+                </div>
+                <p class="muted-text">Кількість у специфікації задано для одного пристрою.</p>
+                <div class="table-container" tabindex="0" role="region" aria-label="Специфікація компонентів">
+                    <table class="workspace-table bom-table">
+                        <thead><tr><th scope="col">Компонент</th><th scope="col">Категорія</th><th scope="col">На пристрій, шт.</th><th scope="col">На складі, шт.</th><th scope="col">Ціна за од.</th></tr></thead>
+                        <tbody id="bom-body"></tbody>
+                    </table>
+                </div>
+                <p id="bom-empty" class="muted-text" hidden>Специфікація порожня. Додайте компоненти для планування виготовлення.</p>
+                <div class="analysis-heading">
+                    <h2>Аналіз комплектації</h2>
+                    <p class="muted-text">Розрахунок потреби та орієнтовної вартості без списання компонентів.</p>
+                </div>
+                <form id="analysis-form" class="project-toolbar analysis-toolbar">
+                    <div class="form-field toolbar-field">
+                        <label for="analysis-quantity">Кількість пристроїв</label>
+                        <input id="analysis-quantity" type="number" min="1" max="10000" step="1" value="1" required>
+                    </div>
+                    <button class="button button-primary" type="submit">Розрахувати</button>
+                </form>
+                <p id="analysis-message" class="message" role="status" hidden></p>
+                <section id="analysis-result" class="analysis-result" aria-label="Результати аналізу" hidden>
+                    <div class="section-heading">
+                        <h2 id="analysis-result-title"></h2>
+                        <span id="analysis-status" class="stock-status"></span>
+                    </div>
+                    <div class="statistics-grid analysis-statistics">
+                        <article class="statistic-card"><span class="statistic-label">Максимум пристроїв зі складу</span><strong id="analysis-maximum" class="statistic-value"></strong></article>
+                        <article class="statistic-card"><span class="statistic-label">Дефіцитних позицій</span><strong id="analysis-shortages" class="statistic-value"></strong></article>
+                        <article class="statistic-card"><span class="statistic-label">Вартість усієї комплектації</span><strong id="analysis-total" class="statistic-value cost-value"></strong></article>
+                        <article class="statistic-card"><span class="statistic-label">Вартість закупівлі дефіциту</span><strong id="analysis-purchase" class="statistic-value cost-value"></strong></article>
+                    </div>
+                    <div class="rate-panel">
+                        <div class="section-heading"><h2>Валютні курси НБУ</h2><a href="https://bank.gov.ua/ua/open-data/api-dev" target="_blank" rel="noopener noreferrer">Джерело даних</a></div>
+                        <p id="rate-status" role="status"></p>
+                        <dl id="rate-details" class="details-grid" hidden>
+                            <dt>USD / UAH</dt><dd id="rate-usd"></dd>
+                            <dt>EUR / UAH</dt><dd id="rate-eur"></dd>
+                            <dt>Дата курсу</dt><dd id="rate-date"></dd>
+                            <dt>Отримано (UTC)</dt><dd id="rate-fetched"></dd>
+                        </dl>
+                    </div>
+                    <div class="table-container" tabindex="0" role="region" aria-label="Деталізація аналізу">
+                        <table class="workspace-table analysis-table">
+                            <thead><tr><th scope="col">Компонент</th><th scope="col">На пристрій</th><th scope="col">Потрібно</th><th scope="col">На складі</th><th scope="col">Дефіцит</th><th scope="col">Макс. пристроїв</th><th scope="col">Вартість, грн</th><th scope="col">Закупівля, грн</th></tr></thead>
+                            <tbody id="analysis-body"></tbody>
+                        </table>
+                    </div>
+                    <p class="form-note">Оцінка за цінами каталогу, без доставки, податків та комісій. Результат відповідає стану даних на момент запиту.</p>
+                </section>
             </section>
         </section>
     </main>
@@ -327,6 +435,66 @@
         </div>
     </dialog>
 
+    <dialog id="project-dialog" class="dialog dialog-wide" aria-labelledby="project-dialog-title">
+        <div class="dialog-header">
+            <h2 id="project-dialog-title">Новий проєкт</h2>
+            <button class="button button-close" type="button" data-close-dialog="project-dialog" aria-label="Закрити">×</button>
+        </div>
+        <form id="project-form">
+            <div class="dialog-body">
+                <div class="form-field"><label for="project-name">Назва *</label><input id="project-name" type="text" maxlength="120" required></div>
+                <div class="form-field"><label for="project-description-input">Опис</label><textarea id="project-description-input" rows="5" maxlength="1000"></textarea></div>
+                <p id="project-form-error" class="message message-error" role="alert" hidden></p>
+            </div>
+            <div class="dialog-footer">
+                <button class="button button-secondary" type="button" data-close-dialog="project-dialog">Скасувати</button>
+                <button class="button button-primary" type="submit">Зберегти</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="project-delete-dialog" class="dialog" aria-labelledby="project-delete-title">
+        <div class="dialog-header"><h2 id="project-delete-title">Видалення проєкту</h2><button class="button button-close" type="button" data-close-dialog="project-delete-dialog" aria-label="Закрити">×</button></div>
+        <div class="dialog-body">
+            <p>Видалити проєкт <strong id="project-delete-name"></strong>?</p>
+            <p class="muted-text">Специфікацію буде видалено разом із проєктом. Компоненти на складі залишаться.</p>
+            <p id="project-delete-error" class="message message-error" role="alert" hidden></p>
+        </div>
+        <div class="dialog-footer"><button class="button button-secondary" type="button" data-close-dialog="project-delete-dialog">Скасувати</button><button id="project-confirm-delete" class="button button-danger" type="button">Видалити</button></div>
+    </dialog>
+    <dialog id="bom-dialog" class="dialog dialog-extra-wide" aria-labelledby="bom-dialog-title">
+        <div class="dialog-header"><h2 id="bom-dialog-title">Редагування специфікації</h2><button class="button button-close" type="button" data-close-dialog="bom-dialog" aria-label="Закрити">×</button></div>
+        <div class="dialog-body">
+            <p id="bom-project-name" class="muted-text project-description"></p>
+            <form id="bom-search-form" class="project-toolbar bom-toolbar">
+                <div class="form-field toolbar-field"><label for="bom-search">Пошук у каталозі</label><input id="bom-search" type="search" maxlength="120" placeholder="Назва, категорія, номінал"></div>
+                <button class="button button-secondary" type="submit">Знайти</button>
+            </form>
+            <p id="bom-search-error" class="message message-error" role="alert" hidden></p>
+            <div class="table-container" tabindex="0" role="region" aria-label="Доступні компоненти">
+                <table class="workspace-table bom-picker-table">
+                    <thead><tr><th scope="col">Компонент</th><th scope="col">На складі</th><th scope="col">Ціна за од.</th><th scope="col">Дія</th></tr></thead>
+                    <tbody id="bom-picker-body"></tbody>
+                </table>
+            </div>
+            <div class="pagination bom-pagination">
+                <span id="bom-picker-info" class="muted-text"></span>
+                <div class="pagination-controls"><button id="bom-prev" class="button button-secondary" type="button">Назад</button><button id="bom-next" class="button button-secondary" type="button">Далі</button></div>
+            </div>
+            <form id="bom-form">
+                <div class="section-heading"><h2>Вибрані компоненти</h2><span id="bom-draft-count" class="muted-text"></span></div>
+                <div class="table-container" tabindex="0" role="region" aria-label="Редагована специфікація">
+                    <table class="workspace-table bom-draft-table">
+                        <thead><tr><th scope="col">Компонент</th><th scope="col">На пристрій, шт.</th><th scope="col">Дія</th></tr></thead>
+                        <tbody id="bom-draft-body"></tbody>
+                    </table>
+                </div>
+                <p id="bom-draft-empty" class="muted-text">Поки не вибрано компонентів.</p>
+                <p class="form-note">До 200 різних компонентів. Збереження повністю замінює попередню специфікацію. Порожню специфікацію також можна зберегти.</p>
+                <p id="bom-form-error" class="message message-error" role="alert" hidden></p>
+            </form>
+        </div>
+        <div class="dialog-footer"><button class="button button-secondary" type="button" data-close-dialog="bom-dialog">Скасувати</button><button class="button button-primary" type="submit" form="bom-form">Зберегти BOM</button></div>
+    </dialog>
     <dialog id="about-dialog" class="dialog" aria-labelledby="about-dialog-title">
         <div class="dialog-header">
             <h2 id="about-dialog-title">Про систему</h2>
@@ -349,9 +517,15 @@
                 <dd>Національний університет «Львівська політехніка»</dd>
                 <dt>Дисципліна</dt>
                 <dd>Мережні інформаційні технології</dd>
+                <dt>Версія API</dt>
+                <dd id="about-version">Не перевірено</dd>
+                <dt>Git-коміт</dt>
+                <dd id="about-revision">Не перевірено</dd>
                 <dt>Технології</dt>
                 <dd>Python, FastAPI, SQLite, HTML, CSS, JavaScript, Nginx</dd>
             </dl>
+
+            <p id="about-version-message" class="message" role="status" hidden></p>
 
             <a id="api-docs-link" target="_blank" rel="noopener noreferrer">
                 Документація REST API
